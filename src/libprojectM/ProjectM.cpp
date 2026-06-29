@@ -92,6 +92,13 @@ void ProjectM::ResetTextures()
 
 void ProjectM::RenderFrame()
 {
+    // [qtamp patch] Capture the caller's bound DRAW framebuffer up
+    // front so the final-composite path can restore it instead of
+    // hard-binding FBO 0.  Required when projectM is embedded in a
+    // QQuickFramebufferObject (or any GL host) that wraps its own
+    // FBO around the renderer's output.
+    GLint qtamp_callerDrawFbo = 0;
+    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &qtamp_callerDrawFbo);
     // Don't render if window area is zero.
     if (m_windowWidth == 0 || m_windowHeight == 0)
     {
@@ -166,8 +173,13 @@ void ProjectM::RenderFrame()
     // ToDo: Call the to-be-implemented render method in Renderer
     m_activePreset->RenderFrame(audioData, renderContext);
 
-    // ToDo: Allow external apps to provide a custom target framebuffer.
-    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+    // [qtamp patch] Restore the caller's DRAW framebuffer (captured
+    // at the top of this function) instead of unconditionally
+    // binding FBO 0.  Lets QQuickFramebufferObject / any embedder
+    // receive the final composite into its own FBO.  Native
+    // standalone apps that called RenderFrame with FBO 0 bound get
+    // identical behaviour to before.
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, GLuint(qtamp_callerDrawFbo));
 
     if (m_transition != nullptr && m_transitioningPreset != nullptr)
     {
